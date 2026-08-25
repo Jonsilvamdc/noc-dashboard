@@ -1,0 +1,17 @@
+{
+  "name": "noc-incident-dashboard",
+  "version": "1.0.0",
+  "description": "Dashboard de incidentes para Central de Operações de Rede (NOC), integrado ao Zabbix via API JSON-RPC.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

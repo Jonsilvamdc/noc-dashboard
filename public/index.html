@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NOC Incident Dashboard</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 class="brand">NOC INCIDENT DASHBOARD</h1>
+      <div class="zabbix-status" id="zabbixStatus">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Verificando conexão com o Zabbix…</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="last-update">
+        Última atualização: <strong id="lastUpdate">--/--/---- --:--:--</strong>
+      </div>
+      <button class="btn-refresh" id="refreshBtn" title="Atualizar agora">↻ Atualizar</button>
+    </div>
+  </header>
+
+  <div id="configBanner" class="config-banner hidden">
+    A integração com o Zabbix ainda não foi configurada nesta instância. Defina
+    <code>ZABBIX_URL</code>, <code>ZABBIX_USERNAME</code> e <code>ZABBIX_PASSWORD</code> nas variáveis de ambiente.
+  </div>
+
+  <main class="dashboard">
+    <!-- Cards de resumo -->
+    <section class="cards" id="summaryCards" aria-label="Resumo de incidentes">
+      <button class="card" data-filter-quick="all" data-card="total">
+        <span class="card-label">TOTAL DE INCIDENTES</span>
+        <span class="card-value" id="cardTotal">0</span>
+      </button>
+      <button class="card card-disaster" data-filter-severity="disaster" data-card="disaster">
+        <span class="card-label">DISASTER</span>
+        <span class="card-value" id="cardDisaster">0</span>
+      </button>
+      <button class="card card-high" data-filter-severity="high" data-card="high">
+        <span class="card-label">HIGH</span>
+        <span class="card-value" id="cardHigh">0</span>
+      </button>
+      <button class="card card-average" data-filter-severity="average" data-card="average">
+        <span class="card-label">AVERAGE</span>
+        <span class="card-value" id="cardAverage">0</span>
+      </button>
+      <button class="card card-warning" data-filter-severity="warning" data-card="warning">
+        <span class="card-label">WARNING</span>
+        <span class="card-value" id="cardWarning">0</span>
+      </button>
+      <button class="card card-ack" data-filter-ack="1" data-card="ack">
+        <span class="card-label">RECONHECIDOS</span>
+        <span class="card-value" id="cardAck">0</span>
+      </button>
+      <button class="card card-unack" data-filter-ack="0" data-card="unack">
+        <span class="card-label">NÃO RECONHECIDOS</span>
+        <span class="card-value" id="cardUnack">0</span>
+      </button>
+    </section>
+
+    <!-- Filtros rápidos + busca -->
+    <section class="controls">
+      <div class="quick-filters" id="quickFilters">
+        <button class="chip active" data-quick="all">Todos</button>
+        <button class="chip" data-quick="critical">Críticos</button>
+        <button class="chip" data-quick="unacknowledged">Não reconhecidos</button>
+        <button class="chip" data-quick="oldest">Mais antigos</button>
+      </div>
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Pesquisar incidente..." autocomplete="off" />
+      </div>
+    </section>
+
+    <!-- Filtros avançados -->
+    <section class="filters" id="advancedFilters">
+      <div class="filter-field">
+        <label for="filterSeverity">Severidade</label>
+        <select id="filterSeverity">
+          <option value="">Todas</option>
+          <option value="disaster">Disaster</option>
+          <option value="high">High</option>
+          <option value="average">Average</option>
+          <option value="warning">Warning</option>
+          <option value="information">Information</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filterHost">Host</label>
+        <select id="filterHost"><option value="">Todos</option></select>
+      </div>
+      <div class="filter-field">
+        <label for="filterGroup">Grupo</label>
+        <select id="filterGroup"><option value="">Todos</option></select>
+      </div>
+      <div class="filter-field">
+        <label for="filterCategory">Categoria</label>
+        <select id="filterCategory"><option value="">Todas</option></select>
+      </div>
+      <div class="filter-field">
+        <label for="filterStatus">Status</label>
+        <select id="filterStatus">
+          <option value="">Todos</option>
+          <option value="ATIVO">Ativo</option>
+          <option value="SUPRIMIDO">Suprimido</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filterAck">Reconhecimento</label>
+        <select id="filterAck">
+          <option value="">Todos</option>
+          <option value="1">Reconhecido</option>
+          <option value="0">Não reconhecido</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filterDuration">Duração mínima</label>
+        <select id="filterDuration">
+          <option value="0">Qualquer</option>
+          <option value="15">≥ 15 min</option>
+          <option value="60">≥ 1 hora</option>
+          <option value="240">≥ 4 horas</option>
+          <option value="1440">≥ 1 dia</option>
+        </select>
+      </div>
+      <button class="btn-clear" id="clearFiltersBtn">Limpar filtros</button>
+    </section>
+
+    <!-- Incidentes críticos -->
+    <section class="panel" id="criticalPanel">
+      <h2 class="panel-title panel-title-critical">INCIDENTES CRÍTICOS</h2>
+      <div id="criticalList" class="critical-list"></div>
+    </section>
+
+    <!-- Maior duração -->
+    <section class="panel" id="longestPanel">
+      <h2 class="panel-title">INCIDENTES COM MAIOR DURAÇÃO</h2>
+      <ol id="longestList" class="longest-list"></ol>
+    </section>
+
+    <!-- Tabela principal -->
+    <section class="panel">
+      <h2 class="panel-title">TODOS OS INCIDENTES <span id="tableCount" class="panel-count"></span></h2>
+      <div id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">✓</div>
+        <div class="empty-title">NENHUM INCIDENTE ATIVO</div>
+        <div class="empty-subtitle">Ambiente monitorado sem problemas ativos no momento.</div>
+      </div>
+      <div id="offlineState" class="empty-state hidden">
+        <div class="empty-icon offline">⨯</div>
+        <div class="empty-title">ZABBIX OFFLINE</div>
+        <div class="empty-subtitle" id="offlineMessage">Não foi possível conectar ao servidor Zabbix.</div>
+      </div>
+      <div class="table-wrapper">
+        <table class="incidents-table" id="incidentsTable">
+          <thead>
+            <tr>
+              <th>Severidade</th>
+              <th>Incidente</th>
+              <th>Host</th>
+              <th>Categoria</th>
+              <th>Início</th>
+              <th>Duração</th>
+              <th>Status</th>
+              <th>Reconhecimento</th>
+            </tr>
+          </thead>
+          <tbody id="incidentsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Resumo operacional -->
+    <section class="panel" id="operationalSummary">
+      <h2 class="panel-title">RESUMO OPERACIONAL</h2>
+      <div class="op-summary-grid">
+        <div class="op-stat">
+          <span class="op-stat-label">Incidentes ativos</span>
+          <span class="op-stat-value" id="opTotal">-</span>
+        </div>
+        <div class="op-stat">
+          <span class="op-stat-label">Incidentes críticos</span>
+          <span class="op-stat-value" id="opCritical">-</span>
+        </div>
+        <div class="op-stat">
+          <span class="op-stat-label">Não reconhecidos</span>
+          <span class="op-stat-value" id="opUnack">-</span>
+        </div>
+        <div class="op-stat">
+          <span class="op-stat-label">Hosts afetados</span>
+          <span class="op-stat-value" id="opHosts">-</span>
+        </div>
+        <div class="op-stat op-stat-wide">
+          <span class="op-stat-label">Incidente mais antigo</span>
+          <span class="op-stat-value op-stat-text" id="opOldest">-</span>
+        </div>
+        <div class="op-stat op-stat-wide">
+          <span class="op-stat-label">Maior duração</span>
+          <span class="op-stat-value op-stat-text" id="opLongest">-</span>
+        </div>
+      </div>
+      <div class="op-summary-columns">
+        <div class="op-column">
+          <h3>Top 5 hosts</h3>
+          <ul id="topHostsList" class="op-list"></ul>
+        </div>
+        <div class="op-column">
+          <h3>Top 5 categorias</h3>
+          <ul id="topCategoriesList" class="op-list"></ul>
+        </div>
+        <div class="op-column">
+          <h3>Distribuição por severidade</h3>
+          <ul id="severityDistribution" class="op-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal de detalhes -->
+  <div class="modal-overlay hidden" id="modalOverlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h2 id="modalTitle">INCIDENTE</h2>
+        <button class="modal-close" id="modalCloseBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer">
+        <a id="modalZabbixLink" class="btn-open-zabbix" href="#" target="_blank" rel="noopener noreferrer">ABRIR NO ZABBIX</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

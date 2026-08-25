@@ -1,0 +1,17 @@
+# Compose opcional, útil apenas para testes locais.
+# Não cria um container para o Zabbix — a aplicação se conecta a um
+# servidor Zabbix externo, configurado através das variáveis de ambiente.
+services:
+  noc-incident-dashboard:
+    build: .
+    container_name: noc-incident-dashboard
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    environment:
+      - PORT=${PORT:-3000}
+      - ZABBIX_URL=${ZABBIX_URL}
+      - ZABBIX_WEB_URL=${ZABBIX_WEB_URL}
+      - ZABBIX_USERNAME=${ZABBIX_USERNAME}
+      - ZABBIX_PASSWORD=${ZABBIX_PASSWORD}
+      - ZABBIX_REFRESH_INTERVAL=${ZABBIX_REFRESH_INTERVAL:-30000}
+    restart: unless-stopped
